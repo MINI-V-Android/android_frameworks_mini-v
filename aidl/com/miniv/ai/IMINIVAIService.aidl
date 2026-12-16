@@ -1,9 +1,9 @@
 package com.miniv.ai;
 
-import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import com.miniv.ai.ILLMStreamCallback;
 import com.miniv.ai.EyesOnImage;
+import com.miniv.ai.EyesOnDetectionResult;
 import com.miniv.ai.IEyesOnVlmCallback;
 
 /**
@@ -76,7 +76,7 @@ interface IMINIVAIService {
      */
     String getModelInfo();
 
-    Bundle submitEyesOnFrame(String streamId, long frameId, long sourceReadyUs,
+    EyesOnDetectionResult submitEyesOnFrame(String streamId, long frameId, long sourceReadyUs,
             long receivedNs, in ParcelFileDescriptor rgba);
 
     int inferEyesOnVision(String requestId, String question, int maxTokens,

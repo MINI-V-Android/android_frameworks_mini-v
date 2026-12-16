@@ -3,7 +3,6 @@ package com.miniv.ai.service;
 import android.app.AppGlobals;
 import android.content.pm.ApplicationInfo;
 import android.os.Binder;
-import android.os.Bundle;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
@@ -12,6 +11,8 @@ import android.os.UserHandle;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
+
+import com.miniv.ai.EyesOnDetectionResult;
 
 import java.io.FileDescriptor;
 import java.io.IOException;
@@ -26,7 +27,7 @@ final class EyesOnFrameBridge {
 
     private EyesOnFrameBridge() {}
 
-    static Bundle submit(String streamId, long frameId, long sourceReadyUs, long receivedNs,
+    static EyesOnDetectionResult submit(String streamId, long frameId, long sourceReadyUs, long receivedNs,
             ParcelFileDescriptor rgba) throws RemoteException {
         try (ParcelFileDescriptor incoming = rgba) {
             requireEyesOnCaller();
@@ -40,11 +41,11 @@ final class EyesOnFrameBridge {
             try (ParcelFileDescriptor trustedFrame = copyReadOnly(incoming, BYTES, BYTES)) {
                 EyesOnFrameResult result = IEyesOnHal.Stub.asInterface(binder)
                         .detectFrame(streamId, frameId, sourceReadyUs, receivedNs, trustedFrame);
-                Bundle reply = status(result.status);
-                reply.putString("stream_id", result.streamId);
-                reply.putLong("frame_id", result.frameId);
-                reply.putLong("inference_ns", result.inferenceNs);
-                reply.putFloatArray("boxes", result.boxes);
+                EyesOnDetectionResult reply = status(result.status);
+                reply.streamId = result.streamId;
+                reply.frameId = result.frameId;
+                reply.inferenceNs = result.inferenceNs;
+                reply.boxes = result.boxes;
                 return reply;
             }
         } catch (ErrnoException | IOException error) {
@@ -100,9 +101,9 @@ final class EyesOnFrameBridge {
         }
     }
 
-    private static Bundle status(int code) {
-        Bundle result = new Bundle();
-        result.putInt("status", code);
+    private static EyesOnDetectionResult status(int code) {
+        EyesOnDetectionResult result = new EyesOnDetectionResult();
+        result.status = code;
         return result;
     }
 }

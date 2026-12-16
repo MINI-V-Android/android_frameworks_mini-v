@@ -1,6 +1,5 @@
 package com.miniv.ai.service;
 
-import android.os.Bundle;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
@@ -8,6 +7,7 @@ import android.util.Log;
 
 import com.miniv.ai.ILLMStreamCallback;
 import com.miniv.ai.EyesOnImage;
+import com.miniv.ai.EyesOnDetectionResult;
 import com.miniv.ai.IEyesOnVlmCallback;
 import com.miniv.ai.IMINIVAIService;
 import com.miniv.ai.engine.LLMEngine;
@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public class MINIVAIService extends IMINIVAIService.Stub {
     @Override
-    public Bundle submitEyesOnFrame(String streamId, long frameId, long sourceReadyUs,
+    public EyesOnDetectionResult submitEyesOnFrame(String streamId, long frameId, long sourceReadyUs,
             long receivedNs, ParcelFileDescriptor rgba) throws RemoteException {
         return EyesOnFrameBridge.submit(streamId, frameId, sourceReadyUs, receivedNs, rgba);
     }
