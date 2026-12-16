@@ -29,12 +29,7 @@ final class EyesOnFrameBridge {
     static Bundle submit(String streamId, long frameId, long sourceReadyUs, long receivedNs,
             ParcelFileDescriptor rgba) throws RemoteException {
         try (ParcelFileDescriptor incoming = rgba) {
-            int uid = Binder.getCallingUid();
-            ApplicationInfo app = AppGlobals.getPackageManager().getApplicationInfo(
-                    APP, 0, UserHandle.getUserId(uid));
-            if (app == null || uid != app.uid || !app.isSystemApp()) {
-                throw new SecurityException("EyesOn system app required");
-            }
+            requireEyesOnCaller();
             if (incoming == null || streamId == null || !streamId.matches("[0-9a-f]{32}")
                     || frameId <= 0 || sourceReadyUs <= 0 || receivedNs <= 0) {
                 throw new IllegalArgumentException("Malformed EyesOn frame");
@@ -42,48 +37,66 @@ final class EyesOnFrameBridge {
 
             IBinder binder = ServiceManager.checkService(HAL);
             if (binder == null) return status(IEyesOnHal.UNAVAILABLE);
-            FileDescriptor source = incoming.getFileDescriptor();
-            android.system.StructStat info = Os.fstat(source);
-            if (!OsConstants.S_ISREG(info.st_mode) || info.st_size != BYTES) {
-                throw new IllegalArgumentException("Expected 640x640 RGBA frame");
-            }
-
-            FileDescriptor copy = Os.memfd_create("miniv-eyeson-frame", OsConstants.MFD_CLOEXEC);
-            try {
-                byte[] buffer = new byte[64 * 1024];
-                int offset = 0;
-                while (offset < BYTES) {
-                    int count = Os.pread(source, buffer, 0, Math.min(buffer.length, BYTES - offset), offset);
-                    if (count <= 0) throw new IOException("RGBA frame ended early");
-                    int written = 0;
-                    while (written < count) {
-                        int step = Os.write(copy, buffer, written, count - written);
-                        if (step <= 0) throw new IOException("Could not copy RGBA frame");
-                        written += step;
-                    }
-                    offset += count;
-                }
-                try (ParcelFileDescriptor writable = ParcelFileDescriptor.dup(copy)) {
-                    FileDescriptor readOnly = Os.open("/proc/self/fd/" + writable.getFd(),
-                            OsConstants.O_RDONLY | OsConstants.O_CLOEXEC, 0);
-                    try (ParcelFileDescriptor trustedFrame = ParcelFileDescriptor.dup(readOnly)) {
-                        EyesOnFrameResult result = IEyesOnHal.Stub.asInterface(binder)
-                                .detectFrame(streamId, frameId, sourceReadyUs, receivedNs, trustedFrame);
-                        Bundle reply = status(result.status);
-                        reply.putString("stream_id", result.streamId);
-                        reply.putLong("frame_id", result.frameId);
-                        reply.putLong("inference_ns", result.inferenceNs);
-                        reply.putFloatArray("boxes", result.boxes);
-                        return reply;
-                    } finally {
-                        Os.close(readOnly);
-                    }
-                }
-            } finally {
-                Os.close(copy);
+            try (ParcelFileDescriptor trustedFrame = copyReadOnly(incoming, BYTES, BYTES)) {
+                EyesOnFrameResult result = IEyesOnHal.Stub.asInterface(binder)
+                        .detectFrame(streamId, frameId, sourceReadyUs, receivedNs, trustedFrame);
+                Bundle reply = status(result.status);
+                reply.putString("stream_id", result.streamId);
+                reply.putLong("frame_id", result.frameId);
+                reply.putLong("inference_ns", result.inferenceNs);
+                reply.putFloatArray("boxes", result.boxes);
+                return reply;
             }
         } catch (ErrnoException | IOException error) {
             throw new IllegalArgumentException("Cannot transfer EyesOn frame", error);
+        }
+    }
+
+    static int requireEyesOnCaller() throws RemoteException {
+        int uid = Binder.getCallingUid();
+        ApplicationInfo app = AppGlobals.getPackageManager().getApplicationInfo(
+                APP, 0, UserHandle.getUserId(uid));
+        if (app == null || uid != app.uid || !app.isSystemApp()) {
+            throw new SecurityException("EyesOn system app required");
+        }
+        return uid;
+    }
+
+    static ParcelFileDescriptor copyReadOnly(ParcelFileDescriptor input, int minimum, int maximum)
+            throws IOException, ErrnoException {
+        if (input == null) throw new IOException("Missing EyesOn frame buffer");
+        FileDescriptor source = input.getFileDescriptor();
+        android.system.StructStat info = Os.fstat(source);
+        if (!OsConstants.S_ISREG(info.st_mode) || info.st_size < minimum || info.st_size > maximum) {
+            throw new IOException("Invalid EyesOn frame length");
+        }
+        FileDescriptor copy = Os.memfd_create("miniv-eyeson-frame", OsConstants.MFD_CLOEXEC);
+        try {
+            int bytes = (int) info.st_size;
+            byte[] buffer = new byte[Math.min(bytes, 64 * 1024)];
+            int offset = 0;
+            while (offset < bytes) {
+                int count = Os.pread(source, buffer, 0, Math.min(buffer.length, bytes - offset), offset);
+                if (count <= 0) throw new IOException("EyesOn frame ended early");
+                int written = 0;
+                while (written < count) {
+                    int step = Os.write(copy, buffer, written, count - written);
+                    if (step <= 0) throw new IOException("Could not copy EyesOn frame");
+                    written += step;
+                }
+                offset += count;
+            }
+            try (ParcelFileDescriptor writable = ParcelFileDescriptor.dup(copy)) {
+                FileDescriptor readOnly = Os.open("/proc/self/fd/" + writable.getFd(),
+                        OsConstants.O_RDONLY | OsConstants.O_CLOEXEC, 0);
+                try {
+                    return ParcelFileDescriptor.dup(readOnly);
+                } finally {
+                    Os.close(readOnly);
+                }
+            }
+        } finally {
+            Os.close(copy);
         }
     }
 

@@ -3,6 +3,8 @@ aidl_interface {
     srcs: [
         "aidl/com/miniv/ai/IMINIVAIService.aidl",
         "aidl/com/miniv/ai/ILLMStreamCallback.aidl",
+        "aidl/com/miniv/ai/EyesOnImage.aidl",
+        "aidl/com/miniv/ai/IEyesOnVlmCallback.aidl",
     ],
     local_include_dir: "aidl",
     unstable: true,
@@ -21,10 +23,11 @@ java_library {
         "java/com/miniv/ai/engine/VendorNpuLLMEngine.java",
         "java/com/miniv/ai/service/MINIVAIService.java",
         "java/com/miniv/ai/service/EyesOnFrameBridge.java",
+        "java/com/miniv/ai/service/EyesOnVisionBridge.java",
     ],
     static_libs: [
         "mini-v-aidl-java",
-        "vendor-miniv-ai-aidl-V1-java",
+        "vendor-miniv-ai-aidl-V2-java",
         "vendor-miniv-eyeson-aidl-V1-java",
     ],
     libs: [

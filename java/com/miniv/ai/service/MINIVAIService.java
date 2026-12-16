@@ -7,6 +7,8 @@ import android.os.RemoteException;
 import android.util.Log;
 
 import com.miniv.ai.ILLMStreamCallback;
+import com.miniv.ai.EyesOnImage;
+import com.miniv.ai.IEyesOnVlmCallback;
 import com.miniv.ai.IMINIVAIService;
 import com.miniv.ai.engine.LLMEngine;
 import com.miniv.ai.engine.VendorNpuLLMEngine;
@@ -28,6 +30,17 @@ public class MINIVAIService extends IMINIVAIService.Stub {
     public Bundle submitEyesOnFrame(String streamId, long frameId, long sourceReadyUs,
             long receivedNs, ParcelFileDescriptor rgba) throws RemoteException {
         return EyesOnFrameBridge.submit(streamId, frameId, sourceReadyUs, receivedNs, rgba);
+    }
+
+    @Override
+    public int inferEyesOnVision(String requestId, String question, int maxTokens,
+            EyesOnImage[] evidence, IEyesOnVlmCallback callback) throws RemoteException {
+        return EyesOnVisionBridge.submit(requestId, question, maxTokens, evidence, callback);
+    }
+
+    @Override
+    public void cancelEyesOnVision(String requestId) throws RemoteException {
+        EyesOnVisionBridge.cancel(requestId);
     }
 
     // Constants
