@@ -1,5 +1,7 @@
 package com.miniv.ai;
 
+import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import com.miniv.ai.ILLMStreamCallback;
 
 /**
@@ -71,4 +73,7 @@ interface IMINIVAIService {
      * Get model info String
      */
     String getModelInfo();
+
+    Bundle submitEyesOnFrame(String streamId, long frameId, long sourceReadyUs,
+            long receivedNs, in ParcelFileDescriptor rgba);
 }

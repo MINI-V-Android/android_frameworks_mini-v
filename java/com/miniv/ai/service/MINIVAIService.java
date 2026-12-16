@@ -1,6 +1,8 @@
 package com.miniv.ai.service;
 
+import android.os.Bundle;
 import android.os.IBinder;
+import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
 import android.util.Log;
 
@@ -22,6 +24,12 @@ import java.util.concurrent.atomic.AtomicInteger;
  * A system service that bridges the app layer and [LLMEngine] layer.
  */
 public class MINIVAIService extends IMINIVAIService.Stub {
+    @Override
+    public Bundle submitEyesOnFrame(String streamId, long frameId, long sourceReadyUs,
+            long receivedNs, ParcelFileDescriptor rgba) throws RemoteException {
+        return EyesOnFrameBridge.submit(streamId, frameId, sourceReadyUs, receivedNs, rgba);
+    }
+
     // Constants
     private static final String TAG = "MINIVAIService";
 

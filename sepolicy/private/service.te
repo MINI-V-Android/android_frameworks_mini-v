@@ -6,3 +6,6 @@ type miniv_ai_service, service_manager_type;
 allow system_server miniv_ai_service:service_manager { add };
 allow platform_app miniv_ai_service:service_manager { find };
 allow priv_app miniv_ai_service:service_manager { find };
+
+# Reopen the EyesOn memfd read-only before passing it to the Vendor HAL.
+allow system_server system_server_tmpfs:file open;

@@ -20,10 +20,12 @@ java_library {
         "java/com/miniv/ai/engine/SimpleLLMEngine.java",
         "java/com/miniv/ai/engine/VendorNpuLLMEngine.java",
         "java/com/miniv/ai/service/MINIVAIService.java",
+        "java/com/miniv/ai/service/EyesOnFrameBridge.java",
     ],
     static_libs: [
         "mini-v-aidl-java",
         "vendor-miniv-ai-aidl-V1-java",
+        "vendor-miniv-eyeson-aidl-V1-java",
     ],
     libs: [
         "framework",
