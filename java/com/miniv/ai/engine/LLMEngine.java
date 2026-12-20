@@ -51,6 +51,11 @@ public interface LLMEngine {
      */
     boolean createSession(int sessionId);
 
+    /** Create a new session with the assistant name assigned by the system service. */
+    default boolean createSession(int sessionId, String assistantName) {
+        return createSession(sessionId);
+    }
+
     /**
      * Destroy a session and release its resources
      *

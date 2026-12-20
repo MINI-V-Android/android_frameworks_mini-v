@@ -1,5 +1,7 @@
 package com.miniv.ai.service;
 
+import android.app.AppGlobals;
+import android.os.Binder;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.os.RemoteException;
@@ -45,6 +47,8 @@ public class MINIVAIService extends IMINIVAIService.Stub {
 
     // Constants
     private static final String TAG = "MINIVAIService";
+    private static final String EYESON_PACKAGE = "org.eyeson.inputbridge";
+    private static final String MINIV_CHAT_PACKAGE = "com.miniv.chat";
 
     // LLM Engine instance
     private final LLMEngine mEngine;
@@ -86,6 +90,22 @@ public class MINIVAIService extends IMINIVAIService.Stub {
         return mEngine.isReady();
     }
 
+    private static String resolveAssistantName(int callingUid) {
+        // Resolve package identity inside system_server, independent of caller package visibility.
+        long identity = Binder.clearCallingIdentity();
+        try {
+            String[] packages = AppGlobals.getPackageManager().getPackagesForUid(callingUid);
+            if (packages == null || packages.length != 1) return null;
+            if (EYESON_PACKAGE.equals(packages[0])) return "EyesOn";
+            if (MINIV_CHAT_PACKAGE.equals(packages[0])) return "MINI-V";
+        } catch (RemoteException error) {
+            Log.w(TAG, "Could not resolve the text session's calling package", error);
+        } finally {
+            Binder.restoreCallingIdentity(identity);
+        }
+        return null;
+    }
+
     /**
      * Create a new conversation session.
      *
@@ -105,7 +125,8 @@ public class MINIVAIService extends IMINIVAIService.Stub {
         final int sessionId = mNextSessionId.getAndIncrement();
 
         // Allocate session on engine
-        if (!mEngine.createSession(sessionId)) {
+        String assistantName = resolveAssistantName(Binder.getCallingUid());
+        if (!mEngine.createSession(sessionId, assistantName)) {
             Log.e(TAG, "engine.createSession() failed for session " + sessionId);
             return CREATE_SESSION_ERR_ALLOC_FAILED;
         }

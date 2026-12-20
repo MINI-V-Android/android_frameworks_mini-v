@@ -11,6 +11,7 @@ import vendor.miniv.ai.IMiniVAiStreamCallback;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * LLM Engine implementation backed by the vendor NPU HAL
@@ -33,15 +34,17 @@ public class VendorNpuLLMEngine implements LLMEngine {
     // loaded model's chat template. If/when multi-model support lands,
     // this needs to move behind something like hal.getChatTemplate().
     private static final String DEFAULT_SYSTEM_PROMPT = "You are a helpful assistant.";
-    
+
+    private final ConcurrentHashMap<Integer, String> mSessionSystemPrompts = new ConcurrentHashMap<>();
     private final Set<Integer> mSeenSessions =
             Collections.synchronizedSet(new HashSet<>());
 
     private String applyChatTemplate(int sessionId, String userPrompt) {
-        boolean firstTurn = mSeenSessions.add(sessionId); 
+        boolean firstTurn = mSeenSessions.add(sessionId);
 
         if (firstTurn) {
-            return "<|im_start|>system\n" + DEFAULT_SYSTEM_PROMPT + "<|im_end|>\n"
+            String systemPrompt = mSessionSystemPrompts.getOrDefault(sessionId, DEFAULT_SYSTEM_PROMPT);
+            return "<|im_start|>system\n" + systemPrompt + "<|im_end|>\n"
                     + "<|im_start|>user\n" + userPrompt + "<|im_end|>\n"
                     + "<|im_start|>assistant\n";
         }
@@ -124,6 +127,11 @@ public class VendorNpuLLMEngine implements LLMEngine {
 
     @Override
     public boolean createSession(int sessionId) {
+        return createSession(sessionId, null);
+    }
+
+    @Override
+    public boolean createSession(int sessionId, String assistantName) {
         IMiniVAiHal hal = hal();
         if (hal == null) {
             return false;
@@ -132,6 +140,10 @@ public class VendorNpuLLMEngine implements LLMEngine {
             int ret = hal.createSession(sessionId);
             if (ret != 0) {
                 Log.w(TAG, "createSession(" + sessionId + ") failed, HAL returned " + ret);
+            } else if (assistantName != null) {
+                mSessionSystemPrompts.put(sessionId, DEFAULT_SYSTEM_PROMPT + " Your name is "
+                        + assistantName + ". If the user directly asks for your own name, reply with exactly "
+                        + assistantName + ".");
             }
             return ret == 0;
         } catch (RemoteException e) {
@@ -144,6 +156,7 @@ public class VendorNpuLLMEngine implements LLMEngine {
     @Override
     public boolean destroySession(int sessionId) {
         mSeenSessions.remove(sessionId);
+        mSessionSystemPrompts.remove(sessionId);
 
         IMiniVAiHal hal = hal();
         if (hal == null) {
